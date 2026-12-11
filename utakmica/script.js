@@ -32,6 +32,10 @@ const okAdr=s=>{const t=s.trim();return t.length>=5&&/\p{L}{2}/u.test(t)};
 const okGrad=s=>/^\p{L}[\p{L} .'-]*[ ,]+\d{5}$/u.test(s.trim());
 const okCard=s=>{const d=s.replace(/[\s-]/g,"");if(!/^\d{16}$/.test(d))return 0;let t=0;for(let i=0;i<16;i++){let n=+d[15-i];if(i%2){n*=2;if(n>9)n-=9}t+=n}return t%10==0};
 const okExp=s=>{const m=s.trim().match(/^(0[1-9]|1[0-2])\/?(\d{2})$/);if(!m)return 0;const y=2000+ +m[2],mo=+m[1],n=new Date();return y>n.getFullYear()||(y==n.getFullYear()&&mo>=n.getMonth()+1)};
+const bcnt=()=>A.orders.filter(mine).length+A.tickets.filter(mine).length;
+const seenGet=()=>{try{return+(JSON.parse(localStorage.getItem("kkr_seen")||"{}")[em()||"_"]||0)}catch(e){return 0}};
+const seenSet=n=>{try{const s=JSON.parse(localStorage.getItem("kkr_seen")||"{}");s[em()||"_"]=n;localStorage.setItem("kkr_seen",JSON.stringify(s))}catch(e){}};
+const badge=()=>{const c=bcnt(),s=seenGet();if(s>c){seenSet(c);return 0}return c-s};
 const claim=e=>{["orders","tickets","enroll"].forEach(k=>A[k].forEach(o=>{if(!o.user&&o.email==e)o.user=e}));saveA()};
 const cap=s=>s.trim().replace(/(^|[ '’-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
 function showEr(el,msg){const d=document.createElement("div");d.className="er";d.textContent=msg;el.insertAdjacentElement("afterend",d)}
@@ -49,10 +53,10 @@ tk(f){if(!chk(f,[["n",okName,mN[0]],["p",okName,mN[1]],["e",okEmail,mE],["t",okT
 const q=+V(f,"q");A.tickets.push({user:em(),utakmica:f.elements.m.value,qty:q,total:q*500,ime:cap(V(f,"n")),prezime:cap(V(f,"p")),email:V(f,"e").toLowerCase(),tel:V(f,"t"),date:new Date().toISOString()});saveA();done="tk";render()},
 sign(f){if(!chk(f,[["n",okName,mN[0]],["p",okName,mN[1]],["e",okEmail,mE],["t",okTel,mT],["l",s=>s.length>=6,"Lozinka mora imati najmanje 6 znakova"],["l2",s=>s.length>0&&s==f.elements.l.value,"Lozinke se ne poklapaju"]]))return;
 const e=V(f,"e").toLowerCase();if(e==ADM||A.users.some(u=>u.email==e)){showEr(f.elements.e,"Nalog sa ovim emailom već postoji");return}
-A.users.push({ime:cap(V(f,"n")),prezime:cap(V(f,"p")),email:e,tel:V(f,"t"),pass:hs(f.elements.l.value)});claim(e);try{localStorage.setItem("kkr_u",e)}catch(x){}render()},
+A.users.push({ime:cap(V(f,"n")),prezime:cap(V(f,"p")),email:e,tel:V(f,"t"),pass:hs(f.elements.l.value)});claim(e);try{localStorage.setItem("kkr_u",e)}catch(x){}seenSet(bcnt());render()},
 login(f){if(!chk(f,[["e",okEmail,mE],["l",s=>s.length>0,"Unesite lozinku"]]))return;
 const e=V(f,"e").toLowerCase(),l=f.elements.l.value;
-if((e==ADM&&l=="admin")||A.users.some(u=>u.email==e&&u.pass==hs(l))){claim(e);try{localStorage.setItem("kkr_u",e)}catch(x){}render()}else showEr(f.elements.l,"Pogrešan email ili lozinka")}};
+if((e==ADM&&l=="admin")||A.users.some(u=>u.email==e&&u.pass==hs(l))){claim(e);try{localStorage.setItem("kkr_u",e)}catch(x){}seenSet(bcnt());render()}else showEr(f.elements.l,"Pogrešan email ili lozinka")}};
 /* POMOĆNE FUNKCIJE: logo, ilustracije hale/igrača/novosti, datumi, sledeća utakmica */
 const LG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40" fill="none" stroke="#FF4D4D" stroke-width="2.4"><circle cx="20" cy="20" r="15"/><path d="M5 20h30M20 5v30M9 9c8 6 8 16 0 22M31 9c-8 6-8 16 0 22"/></svg>`;
 const sv=b=>`<svg viewBox="0 0 300 170" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">${b}</svg>`;
@@ -71,8 +75,8 @@ const mrow=m=>`<div class="mr" data-go="utakmica-${D.matches.indexOf(m)}" style=
 /* NAVBAR: Početna, Škola košarke, Lista igrača, Lista trenera, Kalendar utakmica, Shop + dugme Kupi ulaznice, korpa, admin */
 const links=[["pocetna","Početna"],["skola","Škola košarke"],["igraci","Lista igrača"],["treneri","Lista trenera"],["kalendar","Kalendar utakmica"],["shop","Shop"]];
 const tpg=()=>page.split("-")[0];
-function nav(){const t=tpg(),t2={igrac:"igraci",trener:"treneri",artikal:"shop",vest:"pocetna",utakmica:"kalendar"}[t]||t,u=me(),NL=isAdmin()?links.concat([["admin","Admin panel"]]):links,oc=A.orders.filter(mine).length;
-$("#nv").innerHTML=`<div class="lg" data-go="pocetna">${LG(40)}<div>RADNIČKI<small>NIŠ • 1945</small></div></div><div class="l">${NL.map(l=>`<a data-go="${l[0]}" class="${t2==l[0]?"on":""}">${l[1]}</a>`).join("")}</div><button class="btn" data-tk="1">Kupi ulaznice</button><button class="ic" data-go="nalog" title="Moje porudžbine">🛍${oc?`<i>${oc}</i>`:""}</button><button class="ic us" data-go="nalog" title="${u?esc(u.email):"Prijava / registracija"}">${u?esc((u.ime||"A")[0].toUpperCase()):"👤"}</button><button class="ic hb" data-hb="1" title="Meni">☰</button>`}
+function nav(){const t=tpg(),t2={igrac:"igraci",trener:"treneri",artikal:"shop",vest:"pocetna",utakmica:"kalendar"}[t]||t,u=me(),NL=isAdmin()?links.concat([["admin","Admin panel"]]):links,oc=badge();
+$("#nv").innerHTML=`<div class="lg" data-go="pocetna">${LG(40)}<div>RADNIČKI<small>NIŠ • 1945</small></div></div><div class="l">${NL.map(l=>`<a data-go="${l[0]}" class="${t2==l[0]?"on":""}">${l[1]}</a>`).join("")}</div><button class="btn" data-tk="1">Kupi ulaznice</button><button class="ic" data-go="nalog" data-cart="1" title="Moje porudžbine">🛍${oc?`<i>${oc}</i>`:""}</button><button class="ic us" data-go="nalog" title="${u?esc(u.email):"Prijava / registracija"}">${u?esc((u.ime||"A")[0].toUpperCase()):"👤"}</button><button class="ic hb" data-hb="1" title="Meni">☰</button>`}
 /* FOOTER: društvene mreže, sponzori, kontakt, logo */
 function foot(){$("#ft").innerHTML=`<div><div class="lg">${LG(36)}<div>RADNIČKI<small>NIŠ • 1945</small></div></div><p>Ponos Čaira od 1945.</p></div><div><h4>Društvene mreže</h4><a>Instagram</a><a>Facebook</a><a>YouTube</a><a>TikTok</a></div><div><h4>Sponzori</h4><span class="sp">NIŠ-TEL</span><span class="sp">GRAD NIŠ</span><span class="sp">ČAIR-SPORT</span><span class="sp">NS-BANK</span></div><div><h4>Kontakt</h4>Hala SC Čair, Niš<br>+381 18 000 000<br>info@kkradnicki.rs</div>`}
 /* KUPOVINA ULAZNICA: forma i izbor utakmice */
@@ -107,6 +111,7 @@ const q=a=>t.closest("["+a+"]");let x;
 if(x=q("data-add")){const i=x.dataset.add;go("artikal-"+i);return}
 if(x=t.closest("[data-sz]")){const c=t.closest(".pc");sel[c.dataset.i]=x.dataset.sz;c.classList.add("ok");c.querySelectorAll(".sb").forEach(b=>b.classList.toggle("on",b==x));return}
 if(x=q("data-ps")){sel[x.dataset.i]=x.dataset.ps;render();return}
+if(q("data-cart"))seenSet(bcnt());
 if(q("data-hb")){$("#nv .l").classList.toggle("open");return}
 if(x=q("data-nt")){ntab=x.dataset.nt;render();return}
 if(q("data-logout")){try{localStorage.removeItem("kkr_u")}catch(e){}go("pocetna");return}
